@@ -1,0 +1,461 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Pathfinder — AI Snake</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg: #0a192f;
+    --panel: #112240;
+    --panel-2: #0d1f3a;
+    --teal: #64ffda;
+    --amber: #ffb86c;
+    --text: #ccd6f6;
+    --muted: #8892b0;
+    --grid-line: rgba(100,255,218,0.07);
+    --danger: #ff6b6b;
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;}
+  body{
+    background: radial-gradient(1200px 600px at 80% -10%, #0e2240 0%, var(--bg) 55%);
+    color:var(--text);
+    font-family:'Inter',system-ui,sans-serif;
+    min-height:100vh;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    padding:32px 16px;
+  }
+  .wrap{ width:100%; max-width:920px; }
+  header{ margin-bottom:22px; }
+  .eyebrow{
+    font-family:'Fira Code',monospace;
+    font-size:12px;
+    letter-spacing:0.12em;
+    text-transform:uppercase;
+    color:var(--teal);
+    margin:0 0 8px 0;
+  }
+  h1{
+    font-family:'Fira Code',monospace;
+    font-size:clamp(26px,4vw,38px);
+    font-weight:700;
+    margin:0 0 6px 0;
+    letter-spacing:-0.02em;
+  }
+  h1 span{ color:var(--teal); }
+  .sub{
+    color:var(--muted);
+    font-size:15px;
+    max-width:60ch;
+    line-height:1.5;
+    margin:0;
+  }
+  main{
+    display:grid;
+    grid-template-columns:auto 1fr;
+    gap:28px;
+    margin-top:26px;
+    align-items:start;
+  }
+  @media (max-width:760px){
+    main{ grid-template-columns:1fr; }
+  }
+  .board-frame{
+    position:relative;
+    border-radius:14px;
+    padding:14px;
+    background:linear-gradient(180deg,var(--panel),var(--panel-2));
+    border:1px solid rgba(100,255,218,0.12);
+    box-shadow:0 20px 60px -25px rgba(0,0,0,0.6);
+  }
+  canvas{
+    display:block;
+    border-radius:8px;
+    background:#081428;
+  }
+  .overlay{
+    position:absolute; inset:14px;
+    border-radius:8px;
+    display:none;
+    align-items:center;
+    justify-content:center;
+    flex-direction:column;
+    gap:10px;
+    background:rgba(8,20,40,0.88);
+    text-align:center;
+    font-family:'Fira Code',monospace;
+  }
+  .overlay.show{ display:flex; }
+  .overlay .big{ font-size:22px; color:var(--amber); font-weight:600; }
+  .overlay .small{ color:var(--muted); font-size:13px; }
+  .panel{
+    background:linear-gradient(180deg,var(--panel),var(--panel-2));
+    border:1px solid rgba(100,255,218,0.12);
+    border-radius:14px;
+    padding:20px;
+    min-width:260px;
+  }
+  .stat-row{ display:flex; justify-content:space-between; margin-bottom:14px; font-family:'Fira Code',monospace; }
+  .stat-label{ color:var(--muted); font-size:12px; text-transform:uppercase; letter-spacing:0.08em; }
+  .stat-val{ font-size:20px; font-weight:600; }
+  .stat-val.teal{ color:var(--teal); }
+  .stat-val.amber{ color:var(--amber); }
+  .divider{ height:1px; background:rgba(100,255,218,0.12); margin:16px 0; }
+  .mode-toggle{
+    display:flex; gap:8px; margin-bottom:16px;
+  }
+  .mode-btn{
+    flex:1;
+    padding:10px 8px;
+    border-radius:8px;
+    border:1px solid rgba(100,255,218,0.2);
+    background:transparent;
+    color:var(--muted);
+    font-family:'Fira Code',monospace;
+    font-size:12px;
+    font-weight:600;
+    letter-spacing:0.04em;
+    cursor:pointer;
+    transition:all .15s ease;
+  }
+  .mode-btn.active{
+    background:rgba(100,255,218,0.1);
+    border-color:var(--teal);
+    color:var(--teal);
+  }
+  .mode-btn:focus-visible{ outline:2px solid var(--teal); outline-offset:2px; }
+  label.field{ display:block; font-size:12px; color:var(--muted); margin-bottom:6px; font-family:'Fira Code',monospace; }
+  input[type=range]{ width:100%; accent-color:var(--teal); }
+  .hint{ font-size:12.5px; color:var(--muted); line-height:1.6; margin-top:4px; }
+  details{ margin-top:16px; }
+  summary{
+    cursor:pointer; font-family:'Fira Code',monospace; font-size:12.5px;
+    color:var(--teal); list-style:none; display:flex; align-items:center; gap:6px;
+  }
+  summary::-webkit-details-marker{ display:none; }
+  summary::before{ content:'▸'; transition:transform .15s; }
+  details[open] summary::before{ transform:rotate(90deg); }
+  .algo-text{ font-size:13px; color:var(--muted); line-height:1.6; margin-top:10px; }
+  .algo-text code{ color:var(--amber); font-family:'Fira Code',monospace; font-size:12px; }
+  footer{
+    margin-top:24px;
+    font-size:12.5px;
+    color:var(--muted);
+    border-top:1px solid rgba(100,255,218,0.1);
+    padding-top:16px;
+    display:flex; justify-content:space-between; flex-wrap:wrap; gap:8px;
+  }
+  footer a{ color:var(--teal); text-decoration:none; }
+  footer a:hover{ text-decoration:underline; }
+  button:focus-visible, .mode-btn:focus-visible{ outline:2px solid var(--teal); outline-offset:2px; }
+  .restart-btn{
+    font-family:'Fira Code',monospace;
+    background:var(--teal);
+    color:#0a192f;
+    border:none;
+    padding:8px 18px;
+    border-radius:6px;
+    font-weight:700;
+    cursor:pointer;
+    font-size:13px;
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <p class="eyebrow">Game Dev × Applied ML — Mini Project</p>
+    <h1>Pathfinder <span>// AI Snake</span></h1>
+    <p class="sub">A grid game with a built-in search agent. Toggle into AI mode to watch a breadth-first search plan the shortest route to food in real time — the same family of search/decision algorithms used for NPC pathing and game AI.</p>
+  </header>
+
+  <main>
+    <div class="board-frame">
+      <canvas id="game" width="440" height="440"></canvas>
+      <div class="overlay" id="overlay">
+        <div class="big">Game Over</div>
+        <div class="small" id="finalScore">Score: 0</div>
+        <button class="restart-btn" id="restartBtn">Restart</button>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="stat-row">
+        <div>
+          <div class="stat-label">Score</div>
+          <div class="stat-val teal" id="score">0</div>
+        </div>
+        <div>
+          <div class="stat-label">Best</div>
+          <div class="stat-val amber" id="best">0</div>
+        </div>
+      </div>
+
+      <div class="divider"></div>
+
+      <div class="mode-toggle">
+        <button class="mode-btn active" id="manualBtn" data-mode="manual">Manual</button>
+        <button class="mode-btn" id="aiBtn" data-mode="ai">AI Agent</button>
+      </div>
+
+      <label class="field" for="speed">Tick speed</label>
+      <input type="range" id="speed" min="60" max="220" value="120">
+      <p class="hint" id="controlHint">Arrow keys / WASD to move. Space to pause.</p>
+
+      <details id="algoDetails">
+        <summary>How the AI agent decides</summary>
+        <div class="algo-text">
+          Every tick, the agent runs <code>BFS</code> from the snake's head to the food, treating its own body as obstacles, and takes the first step of the shortest path found. If no path exists (the food is sealed off by the snake's body), it falls back to a <code>flood-fill</code> heuristic — picking whichever safe neighbor opens up the most reachable space, to stay alive longer rather than move blindly.
+        </div>
+      </details>
+    </div>
+  </main>
+
+  <footer>
+    <span>Built by Qaleel Sha Backer — B.Tech CSE, Data Science &amp; ML specialization.</span>
+    <a href="https://github.com/Qaleelsha" target="_blank" rel="noopener">github.com/Qaleelsha</a>
+  </footer>
+</div>
+
+<script>
+(function(){
+  const GRID = 20, CELL = 22;
+  const canvas = document.getElementById('game');
+  const ctx = canvas.getContext('2d');
+  canvas.width = GRID*CELL; canvas.height = GRID*CELL;
+
+  const scoreEl = document.getElementById('score');
+  const bestEl = document.getElementById('best');
+  const overlay = document.getElementById('overlay');
+  const finalScoreEl = document.getElementById('finalScore');
+  const restartBtn = document.getElementById('restartBtn');
+  const speedSlider = document.getElementById('speed');
+  const manualBtn = document.getElementById('manualBtn');
+  const aiBtn = document.getElementById('aiBtn');
+  const controlHint = document.getElementById('controlHint');
+
+  let snake, dir, nextDir, food, score, best = 0, mode = 'manual', running, paused, tickMs, lastPath = [];
+
+  function key(x,y){ return x+','+y; }
+
+  function reset(){
+    snake = [{x:9,y:10},{x:8,y:10},{x:7,y:10}];
+    dir = {x:1,y:0};
+    nextDir = {x:1,y:0};
+    score = 0;
+    running = true;
+    paused = false;
+    lastPath = [];
+    placeFood();
+    overlay.classList.remove('show');
+    updateStats();
+  }
+
+  function placeFood(){
+    let cell;
+    do{
+      cell = {x: Math.floor(Math.random()*GRID), y: Math.floor(Math.random()*GRID)};
+    } while(snake.some(s=>s.x===cell.x && s.y===cell.y));
+    food = cell;
+  }
+
+  function updateStats(){
+    scoreEl.textContent = score;
+    bestEl.textContent = best;
+  }
+
+  // --- BFS pathfinding (head -> food, snake body as obstacles) ---
+  function bfsPath(start, goal, blockedSet){
+    const startKey = key(start.x,start.y);
+    const goalKey = key(goal.x,goal.y);
+    if(startKey === goalKey) return [];
+    const queue = [start];
+    const cameFrom = new Map();
+    const visited = new Set([startKey]);
+    const dirs = [{x:1,y:0},{x:-1,y:0},{x:0,y:1},{x:0,y:-1}];
+
+    while(queue.length){
+      const cur = queue.shift();
+      for(const d of dirs){
+        const nx = cur.x+d.x, ny = cur.y+d.y;
+        if(nx<0||ny<0||nx>=GRID||ny>=GRID) continue;
+        const k = key(nx,ny);
+        if(visited.has(k) || blockedSet.has(k)) continue;
+        visited.add(k);
+        cameFrom.set(k, cur);
+        if(k === goalKey){
+          // reconstruct path
+          let path = [{x:nx,y:ny}];
+          let trace = cur;
+          while(key(trace.x,trace.y) !== startKey){
+            path.unshift(trace);
+            trace = cameFrom.get(key(trace.x,trace.y));
+          }
+          return path;
+        }
+        queue.push({x:nx,y:ny});
+      }
+    }
+    return null; // no path
+  }
+
+  function floodFillCount(start, blockedSet){
+    const startKey = key(start.x,start.y);
+    if(blockedSet.has(startKey)) return -1;
+    const stack=[start];
+    const seen=new Set([startKey]);
+    const dirs=[{x:1,y:0},{x:-1,y:0},{x:0,y:1},{x:0,y:-1}];
+    let count=0;
+    while(stack.length){
+      const cur = stack.pop();
+      count++;
+      for(const d of dirs){
+        const nx=cur.x+d.x, ny=cur.y+d.y;
+        if(nx<0||ny<0||nx>=GRID||ny>=GRID) continue;
+        const k=key(nx,ny);
+        if(seen.has(k) || blockedSet.has(k)) continue;
+        seen.add(k);
+        stack.push({x:nx,y:ny});
+      }
+    }
+    return count;
+  }
+
+  function aiDecide(){
+    const head = snake[0];
+    const bodySet = new Set(snake.slice(0,-1).map(s=>key(s.x,s.y))); // tail will move, treat as free
+    const path = bfsPath(head, food, bodySet);
+    if(path && path.length){
+      lastPath = path;
+      const next = path[0];
+      return {x: next.x-head.x, y: next.y-head.y};
+    }
+    // fallback: maximize open space among safe moves
+    lastPath = [];
+    const dirs=[{x:1,y:0},{x:-1,y:0},{x:0,y:1},{x:0,y:-1}];
+    let bestMove = dir, bestScore = -1;
+    for(const d of dirs){
+      if(d.x === -dir.x && d.y === -dir.y) continue; // no reverse
+      const nx = head.x+d.x, ny = head.y+d.y;
+      if(nx<0||ny<0||nx>=GRID||ny>=GRID) continue;
+      const k = key(nx,ny);
+      if(bodySet.has(k)) continue;
+      const space = floodFillCount({x:nx,y:ny}, bodySet);
+      if(space > bestScore){ bestScore = space; bestMove = d; }
+    }
+    return bestMove;
+  }
+
+  function step(){
+    if(!running || paused) return;
+
+    if(mode === 'ai'){
+      nextDir = aiDecide();
+    }
+    dir = nextDir;
+
+    const head = snake[0];
+    const newHead = {x: head.x+dir.x, y: head.y+dir.y};
+
+    // collisions
+    const hitsWall = newHead.x<0||newHead.y<0||newHead.x>=GRID||newHead.y>=GRID;
+    const hitsSelf = snake.some((s,i)=> i<snake.length-1 && s.x===newHead.x && s.y===newHead.y);
+    if(hitsWall || hitsSelf){
+      gameOver();
+      return;
+    }
+
+    snake.unshift(newHead);
+    if(newHead.x === food.x && newHead.y === food.y){
+      score++;
+      best = Math.max(best, score);
+      updateStats();
+      placeFood();
+    } else {
+      snake.pop();
+    }
+    draw();
+  }
+
+  function gameOver(){
+    running = false;
+    finalScoreEl.textContent = 'Score: ' + score;
+    overlay.classList.add('show');
+  }
+
+  function draw(){
+    ctx.clearRect(0,0,canvas.width,canvas.height);
+    // grid
+    ctx.strokeStyle = 'rgba(100,255,218,0.07)';
+    ctx.lineWidth = 1;
+    for(let i=0;i<=GRID;i++){
+      ctx.beginPath(); ctx.moveTo(i*CELL,0); ctx.lineTo(i*CELL,canvas.height); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(0,i*CELL); ctx.lineTo(canvas.width,i*CELL); ctx.stroke();
+    }
+    // AI path trail (signature element)
+    if(mode === 'ai' && lastPath.length){
+      ctx.fillStyle = 'rgba(255,184,108,0.18)';
+      lastPath.forEach(p=>{
+        ctx.fillRect(p.x*CELL+3, p.y*CELL+3, CELL-6, CELL-6);
+      });
+    }
+    // food
+    ctx.fillStyle = '#ffb86c';
+    ctx.beginPath();
+    ctx.arc(food.x*CELL+CELL/2, food.y*CELL+CELL/2, CELL*0.32, 0, Math.PI*2);
+    ctx.fill();
+    // snake
+    snake.forEach((s,i)=>{
+      const t = i/snake.length;
+      ctx.fillStyle = i===0 ? '#64ffda' : `rgba(100,255,218,${0.85 - t*0.5})`;
+      ctx.fillRect(s.x*CELL+1, s.y*CELL+1, CELL-2, CELL-2);
+    });
+  }
+
+  // --- input ---
+  window.addEventListener('keydown', (e)=>{
+    if(mode !== 'manual') return;
+    const k = e.key.toLowerCase();
+    if(['arrowup','w'].includes(k) && dir.y===0) nextDir = {x:0,y:-1};
+    else if(['arrowdown','s'].includes(k) && dir.y===0) nextDir = {x:0,y:1};
+    else if(['arrowleft','a'].includes(k) && dir.x===0) nextDir = {x:-1,y:0};
+    else if(['arrowright','d'].includes(k) && dir.x===0) nextDir = {x:1,y:0};
+    else if(k===' '){ paused = !paused; }
+  });
+
+  function setMode(newMode){
+    mode = newMode;
+    manualBtn.classList.toggle('active', mode==='manual');
+    aiBtn.classList.toggle('active', mode==='ai');
+    controlHint.textContent = mode==='manual'
+      ? 'Arrow keys / WASD to move. Space to pause.'
+      : 'Watching the BFS agent plan its route. Amber tiles = current planned path.';
+    lastPath = [];
+  }
+  manualBtn.addEventListener('click', ()=>setMode('manual'));
+  aiBtn.addEventListener('click', ()=>setMode('ai'));
+  restartBtn.addEventListener('click', reset);
+
+  let tickHandle;
+  function loop(){
+    tickMs = parseInt(speedSlider.value,10);
+    step();
+  }
+  function startLoop(){
+    if(tickHandle) clearInterval(tickHandle);
+    tickHandle = setInterval(loop, parseInt(speedSlider.value,10));
+  }
+  speedSlider.addEventListener('input', startLoop);
+
+  reset();
+  draw();
+  startLoop();
+})();
+</script>
+</body>
+</html>
